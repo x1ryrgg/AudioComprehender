@@ -1,4 +1,3 @@
-from django.contrib import admin
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter, SimpleRouter
 from rest_framework_simplejwt.views import (
@@ -22,8 +21,6 @@ consultant_router = DefaultRouter()
 consultant_router.register("consultants", ConsultantViewSet, basename="consultant")
 
 urlpatterns = [
-    path('admin/', admin.site.urls),
-
     path('register/', RegisterUserView.as_view(), name='register'),
     path('auth/token/', TokenObtainPairView.as_view(), name='token_obtain_pair'),
     path('auth/token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),

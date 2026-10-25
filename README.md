@@ -25,7 +25,8 @@ docker compose up --no-start
 # один раз перенести кэш моделей Hugging Face с ПК в том (около 2 ГБ);
 # без этого шага модели скачаются при первом звонке
 docker run --rm -v audio-comprehender_hf_cache:/dst -v "$env:USERPROFILE\.cache\huggingface:/src:ro" alpine sh -c "cp -a /src/. /dst/"
-
+   456SRTZCXYFG NLBM \ 
+   .?<;LKJHGREWQ  `
 docker compose up -d
 docker compose exec web python manage.py createsuperuser
 ```
@@ -65,6 +66,7 @@ docker compose --profile tools up -d flower   # запустить Flower
    консультант загружает звонки от своего имени.
 4. Статус звонка меняется `pending → processing → done` (или `failed` с текстом ошибки).
    Готовые оценки, транскрипт и статистика доступны через API.
+5. curl.exe "http://localhost/api/v1/schema/?format=json" -o schema.json - получение схемы API
 
 Пакетная загрузка папки со звонками:
 
