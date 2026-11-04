@@ -1,0 +1,7 @@
+# контекст сборки nginx-образа это корень репозитория; backend ему не нужен
+.git
+backend/.env
+backend
+frontend/node_modules
+frontend/dist
+**/__pycache__

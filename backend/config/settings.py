@@ -52,7 +52,10 @@ CSRF_TRUSTED_ORIGINS = [
     if origin.strip()
 ]
 
-ANALYZER_VERSION = os.getenv("ANALYZER_VERSION", "")
+if os.getenv("USE_X_FORWARDED_PROTO", "0").lower() in ("1", "true", "yes", "on"):
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+ANALYZER_VERSION = os.getenv("ANALYZER_VERSION", "V1")
 
 INSTALLED_APPS = [
     'django.contrib.admin',

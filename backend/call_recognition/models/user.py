@@ -1,6 +1,17 @@
-from django.contrib.auth.models import AbstractUser
+from django.contrib.auth.models import AbstractUser, UserManager
 from django.db import models
 
+
+class CustomUserManager(UserManager):
+    def create_superuser(self, username, email=None, password=None, **extra_fields):
+        extra_fields.setdefault("role", "supervisor")
+
+        return super().create_superuser(
+            username,
+            email=email,
+            password=password,
+            **extra_fields,
+        )
 
 class User(AbstractUser):
     class UserRole(models.TextChoices):
@@ -10,6 +21,8 @@ class User(AbstractUser):
     role = models.CharField(
         max_length=20, choices=UserRole.choices, default=UserRole.CONSULTANT, db_index=True
     )
+
+    objects = CustomUserManager()
 
     class Meta:
         verbose_name = "User"
