@@ -113,7 +113,7 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'config.wsgi.application'
 
-AUTH_USER_MODEL = "call_recognition.User"
+AUTH_USER_MODEL = "call_recognition.user.User"
 
 DATABASES = {
     "default": {

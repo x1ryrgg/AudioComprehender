@@ -66,8 +66,7 @@ docker compose up --no-start
 # один раз перенести кэш моделей Hugging Face с ПК в том (около 2 ГБ);
 # без этого шага модели скачаются при первом звонке
 docker run --rm -v audio-comprehender_hf_cache:/dst -v "$env:USERPROFILE\.cache\huggingface:/src:ro" alpine sh -c "cp -a /src/. /dst/"
-   456SRTZCXYFG NLBM \ 
-   .?<;LKJHGREWQ  `
+
 docker compose up -d
 docker compose exec web python manage.py createsuperuser
 ```

@@ -260,15 +260,24 @@ export default function CallDetailPage() {
             <Space direction="vertical" size={16} style={{ display: 'flex' }}>
               <div className="sticky-card">
                 <Card title="Запись">
-                  <audio
-                    ref={audioRef}
-                    controls
-                    preload="metadata"
-                    src={toRelativeUrl(call.audio_file)}
-                    style={{ width: '100%' }}
-                    onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime)}
-                    onEnded={() => setCurrentTime(null)}
-                  />
+                  {call.audio_file ? (
+                    <audio
+                      ref={audioRef}
+                      controls
+                      preload="metadata"
+                      src={toRelativeUrl(call.audio_file)}
+                      style={{ width: '100%' }}
+                      onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime)}
+                      onEnded={() => setCurrentTime(null)}
+                    />
+                  ) : (
+                    <Alert
+                      type="info"
+                      showIcon
+                      message="Аудиозапись удалена по сроку хранения"
+                      description="Транскрипт с замаскированными персональными данными и оценки сохранены."
+                    />
+                  )}
                   <div style={{ marginTop: 12 }}>
                     <Text type="secondary">Тон голоса консультанта по ходу разговора</Text>
                     <EmotionStrip timeline={timeline} duration={duration} onSeek={seek} />
@@ -276,7 +285,16 @@ export default function CallDetailPage() {
                 </Card>
               </div>
 
-              <Card title="Транскрипт">
+              <Card
+                title={
+                  <Space>
+                    Транскрипт
+                    <Tag icon={<SafetyCertificateOutlined />} color="blue">
+                      Персональные данные скрыты
+                    </Tag>
+                  </Space>
+                }
+              >
                 {segments.length > 0 ? (
                   <TranscriptView segments={segments} timeline={timeline} currentTime={currentTime} onSeek={seek} />
                 ) : (

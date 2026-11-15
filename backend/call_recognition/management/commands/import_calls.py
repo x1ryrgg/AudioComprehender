@@ -1,18 +1,18 @@
 import random
+import uuid
 from datetime import timedelta
 from pathlib import Path
 
-from call_recognition.models.user import User
+from django.contrib.auth import get_user_model
 from django.core.files import File
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
 from call_recognition.models.call import Call
+from call_recognition.models.user import User
 from call_recognition.utils.processing import enqueue_processing
 from call_recognition.utils.constants import ALLOWED_EXTENSIONS
 
-
-# python manage.py import_calls D:\crowd_data\crowd\crowd_test\dialogs --consultants 2 3 4 --spread-days 30 --skip-existing
 
 class Command(BaseCommand):
     help = "Загружает все аудиофайлы из папки как звонки и ставит их на обработку"
@@ -80,7 +80,8 @@ class Command(BaseCommand):
                 called_at=called_at,
             )
             with path.open("rb") as fh:
-                call.audio_file.save(path.name, File(fh))  # сохраняет файл и запись в БД
+                # случайное имя в хранилище: в названии файла могут быть фамилии
+                call.audio_file.save(f"{uuid.uuid4().hex}{path.suffix.lower()}", File(fh))
             enqueue_processing(call)
             self.stdout.write(f"[{index + 1}/{len(files)}] {path.name} -> звонок #{call.pk} ({call.consultant})")
 

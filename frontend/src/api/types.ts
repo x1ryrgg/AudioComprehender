@@ -103,7 +103,8 @@ export interface TranscriptSegment {
 
 export interface CallDetail {
   id: number;
-  audio_file: string;
+  // null, если запись удалена по сроку хранения
+  audio_file: string | null;
   original_filename: string;
   consultant: UserBrief;
   called_at: string;
