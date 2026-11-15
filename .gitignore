@@ -7,7 +7,6 @@ backend/audio_comprehender/.env
 
 backend/audio_comprehender/models/ser_model_checkpoints/
 backend/audio_comprehender/tests.py
-backend/audio_comprehender/models/ser_model_final.zip
 
 *.safetensors
 *.bin
