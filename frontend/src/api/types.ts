@@ -10,16 +10,15 @@ export interface User {
   first_name?: string;
   last_name?: string;
   role: Role;
+  department?: DepartmentBrief | null;
 }
 
-export interface UserBrief {
+export interface DepartmentBrief {
   id: number;
   name: string;
 }
 
-export interface Consultant {
-  id: number;
-  name: string;
+export interface Department extends DepartmentBrief {
   calls_count: number;
 }
 
@@ -40,7 +39,7 @@ export interface RegisterPayload {
 export interface CallListItem {
   id: number;
   original_filename: string;
-  consultant: UserBrief;
+  department: DepartmentBrief;
   called_at: string;
   duration: number | null;
   status: CallStatus;
@@ -106,7 +105,7 @@ export interface CallDetail {
   // null, если запись удалена по сроку хранения
   audio_file: string | null;
   original_filename: string;
-  consultant: UserBrief;
+  department: DepartmentBrief;
   called_at: string;
   duration: number | null;
   status: CallStatus;
@@ -120,29 +119,56 @@ export interface CallDetail {
 
 export type CallFilters = {
   status?: string;
-  consultant?: number;
+  department?: number;
   date_from?: string;
   date_to?: string;
   analyzer_version?: string;
 };
 
-export interface Stats {
+// Данные страницы «Аналитика» (GET /stats/issues/)
+export interface IssueItem {
+  text: string;
+  call_id: number;
+  department: string;
+  called_at: string;
+  final_score: number | null;
+}
+
+export interface BadCall {
+  id: number;
+  original_filename: string;
+  department: DepartmentBrief;
+  called_at: string;
+  final_score: number | null;
+  flag_types: string[];
+  top_kind: 'risky' | 'unanswered' | 'flag' | '';
+  top_issue: string;
+}
+
+export interface DepartmentIssues {
+  department_id: number;
+  name: string;
+  calls: number;
+  bad_calls: number;
+  bad_share: number;
+  risky_calls: number;
+  unanswered_calls: number;
+}
+
+export interface IssuesStats {
+  threshold: number;
   overall: {
     calls: number;
-    avg_score: number | null;
-    avg_text_score: number | null;
-    avg_emotion_score: number | null;
-    avg_negative_share: number | null;
+    bad_calls: number;
+    bad_share: number;
+    risky_calls: number;
+    unanswered_calls: number;
   };
-  criteria: { key: string; label: string; avg: number | null }[];
-  by_day: { day: string; calls: number; avg_score: number | null }[];
-  by_consultant: {
-    consultant_id: number;
-    name: string;
-    calls: number;
-    avg_score: number | null;
-    criteria: Record<string, number | null>;
-  }[];
+  by_department: DepartmentIssues[];
+  weak_criteria: { key: string; label: string; avg: number }[];
   flag_types: { type: string; count: number }[];
+  risky_statements: IssueItem[];
+  unanswered_questions: IssueItem[];
+  bad_calls: BadCall[];
   analyzer_versions: { version: string; calls: number }[];
 }

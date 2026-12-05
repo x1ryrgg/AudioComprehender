@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { App as AntApp, DatePicker, Form, Modal, Select, Typography, Upload, type UploadFile } from 'antd';
+import { Alert, App as AntApp, DatePicker, Form, Modal, Select, Typography, Upload, type UploadFile } from 'antd';
 import { InboxOutlined } from '@ant-design/icons';
 import type { Dayjs } from 'dayjs';
 import { useAuth } from '../auth/AuthContext';
-import { useConsultants, useUploadCall } from '../api/hooks';
+import { useDepartments, useUploadCall } from '../api/hooks';
 import { getErrorMessage } from '../utils/errors';
 
 const ALLOWED_EXTENSIONS = ['.wav', '.mp3', '.m4a', '.ogg', '.flac'];
@@ -15,18 +15,18 @@ interface Props {
 }
 
 interface FormValues {
-  consultant?: number;
+  department?: number;
   called_at?: Dayjs;
 }
 
 export default function UploadCallModal({ open, onClose }: Props) {
-  const { isSupervisor } = useAuth();
+  const { user, isSupervisor } = useAuth();
   const { message } = AntApp.useApp();
   const [form] = Form.useForm<FormValues>();
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
 
-  const { data: consultants, isLoading: consultantsLoading } = useConsultants(isSupervisor && open);
+  const { data: departments, isLoading: departmentsLoading } = useDepartments(isSupervisor && open);
   const upload = useUploadCall();
 
   const handleClose = () => {
@@ -59,7 +59,7 @@ export default function UploadCallModal({ open, onClose }: Props) {
       return;
     }
     upload.mutate(
-      { file, consultant: values.consultant, called_at: values.called_at?.toISOString() },
+      { file, department: values.department, called_at: values.called_at?.toISOString() },
       {
         onSuccess: () => {
           message.success('Звонок загружен и поставлен в очередь на обработку');
@@ -102,20 +102,27 @@ export default function UploadCallModal({ open, onClose }: Props) {
           </Upload.Dragger>
         </Form.Item>
 
-        {isSupervisor && (
-          <Form.Item
-            name="consultant"
-            label="Консультант"
-            rules={[{ required: true, message: 'Выберите консультанта' }]}
-          >
+        {isSupervisor ? (
+          <Form.Item name="department" label="Отдел" rules={[{ required: true, message: 'Выберите отдел' }]}>
             <Select
-              placeholder="Кто вёл разговор"
-              loading={consultantsLoading}
-              options={(consultants ?? []).map((c) => ({ value: c.id, label: c.name }))}
+              placeholder="Чей это звонок"
+              loading={departmentsLoading}
+              options={(departments ?? []).map((d) => ({ value: d.id, label: d.name }))}
               showSearch
               optionFilterProp="label"
             />
           </Form.Item>
+        ) : (
+          <Alert
+            style={{ marginBottom: 16 }}
+            showIcon
+            type={user?.department ? 'info' : 'warning'}
+            message={
+              user?.department
+                ? `Звонок будет привязан к вашему отделу: ${user.department.name}`
+                : 'Вам не назначен отдел. Обратитесь к руководителю'
+            }
+          />
         )}
 
         <Form.Item name="called_at" label="Дата и время звонка">

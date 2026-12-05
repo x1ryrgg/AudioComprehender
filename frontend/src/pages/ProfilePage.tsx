@@ -38,8 +38,9 @@ export default function ProfilePage() {
         <Descriptions column={1}>
           <Descriptions.Item label="Имя пользователя">{user.username}</Descriptions.Item>
           <Descriptions.Item label="Роль">
-            <Tag color="blue">{isSupervisor ? 'Руководитель' : 'Консультант'}</Tag>
+            <Tag color="blue">{isSupervisor ? 'Руководитель' : 'Сотрудник отдела'}</Tag>
           </Descriptions.Item>
+          <Descriptions.Item label="Отдел">{user.department?.name ?? 'не назначен'}</Descriptions.Item>
         </Descriptions>
       </Card>
       <Card title="Личные данные">

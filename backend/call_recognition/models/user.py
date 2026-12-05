@@ -22,6 +22,15 @@ class User(AbstractUser):
         max_length=20, choices=UserRole.choices, default=UserRole.CONSULTANT, db_index=True
     )
 
+    department = models.ForeignKey(
+        "Department",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="users",
+        verbose_name="Отдел",
+    )
+
     objects = CustomUserManager()
 
     class Meta:
@@ -43,3 +52,23 @@ class User(AbstractUser):
 
     def __str__(self):
         return self.display_name
+
+
+class Department(models.Model):
+    """Отдел, чьи звонки анализируются: приём в 3 корпусе, в 5 корпусе, финансовые вопросы, военное дело и т. д.
+
+    Звонок привязывается к отделу, а не к конкретному сотруднику: так видно, где качество консультаций ниже,
+    и не нужно хранить, кто именно из сотрудников вёл разговор.
+    """
+
+    name = models.CharField("Название", max_length=150, unique=True)
+    is_active = models.BooleanField("Активен", default=True, help_text="Неактивные отделы скрыты при загрузке звонков")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name = "Отдел"
+        verbose_name_plural = "Отделы"
+
+    def __str__(self):
+        return self.name

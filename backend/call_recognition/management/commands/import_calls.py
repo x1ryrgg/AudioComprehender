@@ -3,13 +3,11 @@ import uuid
 from datetime import timedelta
 from pathlib import Path
 
-from django.contrib.auth import get_user_model
 from django.core.files import File
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
-from call_recognition.models.call import Call
-from call_recognition.models.user import User
+from call_recognition.models import User, Department, Call
 from call_recognition.utils.processing import enqueue_processing
 from call_recognition.utils.constants import ALLOWED_EXTENSIONS
 
@@ -20,13 +18,13 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("directory", help="папка с аудиофайлами")
         parser.add_argument(
-            "--consultants", nargs="+", type=int, required=True,
-            help="id консультантов; звонки распределяются между ними по кругу",
+            "--departments", nargs="+", type=int, required=True,
+            help="id отделов; звонки распределяются между ними по кругу",
         )
         parser.add_argument("--recursive", action="store_true", help="искать и во вложенных папках")
         parser.add_argument(
             "--spread-days", type=int, default=0,
-            help="проставить звонкам случайные даты за последние N дней (для наглядных графиков)",
+            help="проставить звонкам случайные даты за последние N дней (для наглядной аналитики)",
         )
         parser.add_argument("--limit", type=int, default=0, help="загрузить не больше N файлов")
         parser.add_argument(
@@ -40,14 +38,11 @@ class Command(BaseCommand):
         if not directory.is_dir():
             raise CommandError(f"Папка не найдена: {directory}")
 
-        found = {
-            u.pk: u
-            for u in User.objects.filter(pk__in=opts["consultants"], role=User.UserRole.CONSULTANT)
-        }
-        missing = sorted(set(opts["consultants"]) - set(found))
+        found = {d.pk: d for d in Department.objects.filter(pk__in=opts["departments"], is_active=True)}
+        missing = sorted(set(opts["departments"]) - set(found))
         if missing:
-            raise CommandError(f"Не найдены консультанты с id: {missing}")
-        consultants = [found[pk] for pk in opts["consultants"]]
+            raise CommandError(f"Не найдены активные отделы с id: {missing}")
+        departments = [found[pk] for pk in opts["departments"]]
 
         uploaded_by = None
         if opts["uploaded_by"]:
@@ -74,7 +69,7 @@ class Command(BaseCommand):
         for index, path in enumerate(files):
             called_at = now - timedelta(days=random.uniform(0, spread)) if spread else now
             call = Call(
-                consultant=consultants[index % len(consultants)],
+                department=departments[index % len(departments)],
                 uploaded_by=uploaded_by,
                 original_filename=path.name,
                 called_at=called_at,
@@ -83,7 +78,7 @@ class Command(BaseCommand):
                 # случайное имя в хранилище: в названии файла могут быть фамилии
                 call.audio_file.save(f"{uuid.uuid4().hex}{path.suffix.lower()}", File(fh))
             enqueue_processing(call)
-            self.stdout.write(f"[{index + 1}/{len(files)}] {path.name} -> звонок #{call.pk} ({call.consultant})")
+            self.stdout.write(f"[{index + 1}/{len(files)}] {path.name} -> звонок #{call.pk} ({call.department})")
 
         self.stdout.write(self.style.SUCCESS(
             f"Поставлено в очередь: {len(files)}. Следи за воркером Celery, обработка идёт по одному звонку."

@@ -38,8 +38,8 @@ export default function CallsPage() {
       onError: (error) => message.error(getErrorMessage(error, 'Не удалось удалить звонок')),
     });
 
-  const consultantColumn: ColumnsType<CallListItem> = isSupervisor
-    ? [{ title: 'Консультант', dataIndex: ['consultant', 'name'], ellipsis: true }]
+  const departmentColumn: ColumnsType<CallListItem> = isSupervisor
+    ? [{ title: 'Отдел', dataIndex: ['department', 'name'], ellipsis: true }]
     : [];
 
   const columns: ColumnsType<CallListItem> = [
@@ -50,7 +50,7 @@ export default function CallsPage() {
       ellipsis: true,
       render: (name: string, row) => <Link to={`/calls/${row.id}`}>{name || `Звонок #${row.id}`}</Link>,
     },
-    ...consultantColumn,
+    ...departmentColumn,
     {
       title: 'Дата звонка',
       dataIndex: 'called_at',

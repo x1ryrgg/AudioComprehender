@@ -149,7 +149,7 @@ export default function CallDetailPage() {
   const infoCard = (
     <Card title="Информация о звонке">
       <Descriptions column={1} size="small">
-        <Descriptions.Item label="Консультант">{call.consultant?.name ?? '—'}</Descriptions.Item>
+        <Descriptions.Item label="Отдел">{call.department?.name ?? '—'}</Descriptions.Item>
         <Descriptions.Item label="Дата звонка">{formatDateTime(call.called_at)}</Descriptions.Item>
         <Descriptions.Item label="Длительность">{formatDuration(call.duration)}</Descriptions.Item>
         <Descriptions.Item label="Загружен">{formatDateTime(call.created_at)}</Descriptions.Item>

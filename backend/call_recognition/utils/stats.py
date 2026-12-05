@@ -31,11 +31,6 @@ def _flag_type(flag: str) -> str:
     return flag.split(":", 1)[0].strip()
 
 
-def _consultant_name(row) -> str:
-    full = f"{row['consultant__first_name']} {row['consultant__last_name']}".strip()
-    return full or row["consultant__username"]
-
-
 def build_stats(qs) -> dict:
     """Агрегаты для графиков. qs: уже отфильтрованные обработанные звонки (status=done)."""
     overall = {
@@ -57,18 +52,15 @@ def build_stats(qs) -> dict:
         .order_by("day")
     ]
 
-    consultant_rows = (
-        qs.values(
-            "consultant_id",
-            "consultant__first_name",
-            "consultant__last_name",
-            "consultant__username",
-        )
+    department_rows = (
+        qs.values("department_id", "department__name")
         .annotate(calls=Count("id"), avg_score=Avg("evaluation__final_score"))
         .order_by("-avg_score")
     )
 
-    rows = list(qs.values_list("consultant_id", "evaluation__text_analysis", "evaluation__flags"))
+    # Критерии и флаги лежат в JSON, поэтому считаем их в Python
+    # (для объёмов дипломной работы этого достаточно)
+    rows = list(qs.values_list("department_id", "evaluation__text_analysis", "evaluation__flags"))
 
     analyses = [analysis or {} for _, analysis, _ in rows]
     overall_criteria = _criteria_avgs(analyses)
@@ -77,19 +69,19 @@ def build_stats(qs) -> dict:
         for key, label in CRITERIA.items()
     ]
 
-    analyses_by_consultant = defaultdict(list)
-    for consultant_id, analysis, _ in rows:
-        analyses_by_consultant[consultant_id].append(analysis or {})
+    analyses_by_department = defaultdict(list)
+    for department_id, analysis, _ in rows:
+        analyses_by_department[department_id].append(analysis or {})
 
-    by_consultant = [
+    by_department = [
         {
-            "consultant_id": row["consultant_id"],
-            "name": _consultant_name(row),
+            "department_id": row["department_id"],
+            "name": row["department__name"],
             "calls": row["calls"],
             "avg_score": _round(row["avg_score"]),
-            "criteria": _criteria_avgs(analyses_by_consultant[row["consultant_id"]]),
+            "criteria": _criteria_avgs(analyses_by_department[row["department_id"]]),
         }
-        for row in consultant_rows
+        for row in department_rows
     ]
 
     flag_counter = Counter(_flag_type(flag) for _, _, flags in rows for flag in (flags or []))
@@ -107,7 +99,7 @@ def build_stats(qs) -> dict:
         "overall": overall,
         "criteria": criteria,
         "by_day": by_day,
-        "by_consultant": by_consultant,
+        "by_department": by_department,
         "flag_types": flag_types,
         "analyzer_versions": versions,
     }

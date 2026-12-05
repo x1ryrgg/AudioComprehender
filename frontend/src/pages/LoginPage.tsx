@@ -53,9 +53,9 @@ export default function LoginPage() {
         <div className="login-brand">
           <SoundOutlined />
           <Title level={3} style={{ margin: 0 }}>
-            Audio Comprehender
+            Анализ консультаций
           </Title>
-          <Text type="secondary">Оценка качества звонков приёмной комиссии</Text>
+          <Text type="secondary">Оценка качества консультаций приёмной комиссии</Text>
         </div>
 
         <Tabs

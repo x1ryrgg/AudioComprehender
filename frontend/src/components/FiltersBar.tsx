@@ -1,7 +1,7 @@
 import { DatePicker, Select, Space } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useAuth } from '../auth/AuthContext';
-import { useConsultants } from '../api/hooks';
+import { useDepartments } from '../api/hooks';
 import type { CallFilters } from '../api/types';
 import { STATUS_LABELS } from '../utils/labels';
 
@@ -14,10 +14,10 @@ interface Props {
   versions?: string[];
 }
 
-// Общая панель фильтров для дашборда и списка звонков
+// Общая панель фильтров для аналитики и списка звонков
 export default function FiltersBar({ value, onChange, showStatus = false, versions = [] }: Props) {
   const { isSupervisor } = useAuth();
-  const { data: consultants, isLoading } = useConsultants(isSupervisor);
+  const { data: departments, isLoading } = useDepartments(isSupervisor);
 
   const range: [Dayjs, Dayjs] | null =
     value.date_from && value.date_to ? [dayjs(value.date_from), dayjs(value.date_to)] : null;
@@ -39,12 +39,12 @@ export default function FiltersBar({ value, onChange, showStatus = false, versio
       {isSupervisor && (
         <Select
           allowClear
-          placeholder="Консультант"
-          style={{ width: 240 }}
+          placeholder="Все отделы"
+          style={{ width: 280 }}
           loading={isLoading}
-          value={value.consultant}
-          options={(consultants ?? []).map((c) => ({ value: c.id, label: `${c.name} (${c.calls_count})` }))}
-          onChange={(consultant) => onChange({ ...value, consultant })}
+          value={value.department}
+          options={(departments ?? []).map((d) => ({ value: d.id, label: `${d.name} (${d.calls_count})` }))}
+          onChange={(department) => onChange({ ...value, department })}
         />
       )}
 

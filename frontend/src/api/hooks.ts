@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api } from './client';
-import type { CallDetail, CallFilters, CallListItem, Consultant, Stats } from './types';
+import type { CallDetail, CallFilters, CallListItem, Department, IssuesStats } from './types';
 
 type Params = Record<string, string | number | undefined | null>;
 
@@ -30,30 +30,33 @@ export function useCall(id?: string) {
   });
 }
 
-export function useStats(filters: CallFilters = {}) {
+export type IssuesFilters = CallFilters & { threshold?: number };
+
+// Данные страницы «Аналитика»: плохие звонки и их ошибки
+export function useIssuesStats(filters: IssuesFilters = {}) {
   return useQuery({
-    queryKey: ['stats', filters],
-    queryFn: async () => (await api.get<Stats>('/stats/', { params: cleanParams(filters) })).data,
+    queryKey: ['stats', 'issues', filters],
+    queryFn: async () => (await api.get<IssuesStats>('/stats/issues/', { params: cleanParams(filters) })).data,
   });
 }
 
-export function useConsultants(enabled = true) {
+export function useDepartments(enabled = true) {
   return useQuery({
-    queryKey: ['consultants'],
+    queryKey: ['departments'],
     enabled,
-    queryFn: async () => (await api.get<Consultant[]>('/consultants/')).data,
+    queryFn: async () => (await api.get<Department[]>('/departments/')).data,
   });
 }
 
 function invalidateCalls(queryClient: QueryClient) {
   queryClient.invalidateQueries({ queryKey: ['calls'] });
   queryClient.invalidateQueries({ queryKey: ['stats'] });
-  queryClient.invalidateQueries({ queryKey: ['consultants'] });
+  queryClient.invalidateQueries({ queryKey: ['departments'] });
 }
 
 export interface UploadPayload {
   file: File;
-  consultant?: number;
+  department?: number;
   called_at?: string;
 }
 
@@ -63,7 +66,7 @@ export function useUploadCall() {
     mutationFn: async (payload: UploadPayload) => {
       const form = new FormData();
       form.append('audio_file', payload.file);
-      if (payload.consultant) form.append('consultant', String(payload.consultant));
+      if (payload.department) form.append('department', String(payload.department));
       if (payload.called_at) form.append('called_at', payload.called_at);
       return (await api.post('/calls/', form)).data;
     },

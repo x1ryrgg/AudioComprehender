@@ -1,13 +1,13 @@
 from django.contrib import admin
 
-from call_recognition.models.call import Call, Evaluation, Transcript
+from call_recognition.models import Call, Evaluation, Transcript
 
 
 @admin.register(Call)
 class CallAdmin(admin.ModelAdmin):
-    list_display = ("id", "original_filename", "consultant", "status", "called_at")
-    list_filter = ("status", "consultant")
-    search_fields = ("original_filename", "consultant__username", "consultant__last_name")
+    list_display = ("id", "original_filename", "department", "status", "called_at")
+    list_filter = ("status", "department")
+    search_fields = ("original_filename", "department__name")
 
 
 @admin.register(Evaluation)

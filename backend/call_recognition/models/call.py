@@ -11,8 +11,8 @@ class Call(models.Model):
 
     audio_file = models.FileField(upload_to="calls/%Y/%m/")
     original_filename = models.CharField(max_length=255, blank=True)
-    consultant = models.ForeignKey(
-        "User",
+    department = models.ForeignKey(
+        "Department",
         on_delete=models.PROTECT,
         related_name="calls",
     )

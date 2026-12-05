@@ -10,6 +10,7 @@ from call_recognition.utils.permissions import CallPermission
 from call_recognition.utils.processing import enqueue_processing, retry_processing
 from call_recognition.utils.selectors import calls_for_user, filter_calls
 from call_recognition.utils.stats import build_stats
+from call_recognition.utils.issues import build_issues_stats, _number, DEFAULT_THRESHOLD
 from call_recognition.serializers.call import (
     CallCreateSerializer,
     CallDetailSerializer,
@@ -59,3 +60,23 @@ class StatsView(APIView):
         qs = filter_calls(calls_for_user(request.user), request.query_params)
         qs = qs.filter(status=Call.Status.DONE, evaluation__isnull=False)
         return Response(build_stats(qs))
+
+
+class IssuesStatsView(APIView):
+    """Данные страницы «Аналитика»: плохие звонки и их ошибки.
+
+    Принимает фильтры списка звонков (department, date_from, date_to, analyzer_version), а также
+    threshold (оценка ниже этого значения считается плохой, по умолчанию 5) и limit (сколько записей в списках).
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        params = request.query_params
+        base = calls_for_user(request.user).filter(status=Call.Status.DONE, evaluation__isnull=False)
+        qs = filter_calls(base, params)
+        # список версий анализатора строим без фильтра по версии, иначе после выбора версии остальные пропадут
+        versions_qs = filter_calls(base, {key: value for key, value in params.items() if key != "analyzer_version"})
+        threshold = _number(params.get("threshold"), DEFAULT_THRESHOLD, float)
+        limit = _number(params.get("limit"), 30, int)
+        return Response(build_issues_stats(qs, threshold, limit, versions_qs))

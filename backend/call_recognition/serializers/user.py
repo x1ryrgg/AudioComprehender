@@ -1,7 +1,7 @@
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 
-from call_recognition.models.user import User
+from call_recognition.models import User, Department
 
 
 class RegisterUserSerializer(serializers.ModelSerializer):
@@ -32,19 +32,28 @@ class RegisterUserSerializer(serializers.ModelSerializer):
         return user
 
 
-class UserSerializer(serializers.ModelSerializer):
-    """Профиль текущего пользователя. """
-
+class DepartmentBriefSerializer(serializers.ModelSerializer):
     class Meta:
-        model = User
-        fields = ["id", "username", "email", "first_name", "last_name", "role"]
-        read_only_fields = ["id", "username", "role"]
+        model = Department
+        fields = ["id", "name"]
 
 
-class ConsultantSerializer(serializers.ModelSerializer):
-    name = serializers.CharField(source="display_name", read_only=True)
+class DepartmentSerializer(serializers.ModelSerializer):
+    # Приходит из annotate(Count("calls")) во view: одним запросом, без N+1
     calls_count = serializers.IntegerField(read_only=True)
 
     class Meta:
-        model = User
+        model = Department
         fields = ["id", "name", "calls_count"]
+
+
+class UserSerializer(serializers.ModelSerializer):
+    """Профиль текущего пользователя. Роль, логин и отдел менять нельзя (иначе сотрудник
+    сможет сам сделать себя руководителем или сменить отдел)."""
+
+    department = DepartmentBriefSerializer(read_only=True)
+
+    class Meta:
+        model = User
+        fields = ["id", "username", "email", "first_name", "last_name", "role", "department"]
+        read_only_fields = ["id", "username", "role", "department"]

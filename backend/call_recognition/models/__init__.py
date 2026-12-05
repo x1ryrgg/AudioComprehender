@@ -1,3 +1,4 @@
-from .user import User
+from .user import User, Department
+from .call import Call, Transcript, Evaluation
 
-__all = ["User", "Call", "Transcript", "Evaluation"]
+__all = ["User", "Department", "Call", "Transcript", "Evaluation"]

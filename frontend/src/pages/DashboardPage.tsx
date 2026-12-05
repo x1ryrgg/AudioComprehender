@@ -1,247 +1,266 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card, Col, Empty, Progress, Row, Spin, Statistic, Table, Typography } from 'antd';
+import { Alert, Card, Col, Empty, List, Progress, Row, Select, Space, Spin, Statistic, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ComposedChart,
-  Legend,
-  Line,
-  PolarAngleAxis,
-  PolarGrid,
-  PolarRadiusAxis,
-  Radar,
-  RadarChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
-import dayjs from 'dayjs';
-import { useCalls, useStats } from '../api/hooks';
-import type { CallFilters, CallListItem } from '../api/types';
-import { useAuth } from '../auth/AuthContext';
+import { QuestionCircleOutlined, WarningOutlined } from '@ant-design/icons';
+import { useIssuesStats } from '../api/hooks';
+import type { BadCall, CallFilters, DepartmentIssues, IssueItem } from '../api/types';
 import FiltersBar from '../components/FiltersBar';
 import ScoreBadge from '../components/ScoreBadge';
 import { colors } from '../theme';
-import { formatDateTime, formatPercent, scoreColor } from '../utils/format';
-import { CRITERIA, CRITERION_MAX } from '../utils/labels';
+import { formatDateTime, scoreColor } from '../utils/format';
+import { CRITERION_MAX } from '../utils/labels';
+
+const { Text, Paragraph, Title } = Typography;
+
+const THRESHOLDS = [4, 5, 6, 7];
+const TOP_KIND_LABELS: Record<string, string> = {
+  risky: 'Рискованная формулировка',
+  unanswered: 'Вопрос без ответа',
+  flag: 'Замечание',
+};
 
 interface StatCardProps {
   title: string;
-  value: number | null | undefined;
-  color?: string;
-  precision?: number;
+  value: number;
   hint?: string;
+  color?: string;
 }
 
-function StatCard({ title, value, color, precision, hint }: StatCardProps) {
+function StatCard({ title, value, hint, color }: StatCardProps) {
   return (
     <Card>
-      <Statistic
-        title={title}
-        value={value == null ? '—' : value}
-        precision={value == null ? undefined : precision}
-        valueStyle={{ color, fontWeight: 600 }}
+      <Statistic title={title} value={value} valueStyle={{ color, fontWeight: 600 }} />
+      <Text type="secondary">{hint ?? ' '}</Text>
+    </Card>
+  );
+}
+
+interface IssueListProps {
+  title: string;
+  icon: ReactNode;
+  items: IssueItem[];
+  emptyText: string;
+}
+
+// Список цитат или вопросов: с отделом, датой, оценкой звонка и ссылкой на звонок
+function IssueList({ title, icon, items, emptyText }: IssueListProps) {
+  return (
+    <Card title={<Space>{icon}{title}</Space>}>
+      <List<IssueItem>
+        size="small"
+        dataSource={items}
+        locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={emptyText} /> }}
+        pagination={items.length > 6 ? { pageSize: 6, size: 'small' } : false}
+        renderItem={(item) => (
+          <List.Item>
+            <div style={{ width: '100%' }}>
+              <Paragraph style={{ marginBottom: 4 }}>{item.text}</Paragraph>
+              <Space size={8} wrap>
+                <Tag>{item.department}</Tag>
+                <Text type="secondary">{formatDateTime(item.called_at)}</Text>
+                <ScoreBadge value={item.final_score} />
+                <Link to={`/calls/${item.call_id}`}>Открыть звонок</Link>
+              </Space>
+            </div>
+          </List.Item>
+        )}
       />
-      <Typography.Text type="secondary">{hint ?? ' '}</Typography.Text>
     </Card>
   );
 }
 
 export default function DashboardPage() {
-  const { isSupervisor } = useAuth();
   const [filters, setFilters] = useState<CallFilters>({});
+  const [threshold, setThreshold] = useState(5);
 
-  // список версий берём из запроса без фильтра по версии, иначе после выбора версии остальные пропадут
-  const { analyzer_version: _ignored, ...baseFilters } = filters;
-  const versionsQuery = useStats(baseFilters);
-  const statsQuery = useStats(filters);
-  const lowCallsQuery = useCalls({ ...filters, status: 'done' });
+  const { data, isLoading, isError } = useIssuesStats({ ...filters, threshold });
 
-  const stats = statsQuery.data;
-  const versions = (versionsQuery.data?.analyzer_versions ?? [])
-    .map((item) => item.version)
-    .filter((version) => version !== 'unknown');
+  const versions = (data?.analyzer_versions ?? []).map((item) => item.version).filter((v) => v !== 'unknown');
+  const overall = data?.overall;
+  const maxFlag = Math.max(1, ...(data?.flag_types ?? []).map((item) => item.count));
 
-  const lowCalls = (lowCallsQuery.data ?? [])
-    .filter((call) => call.final_score != null)
-    .sort((a, b) => (a.final_score ?? 0) - (b.final_score ?? 0))
-    .slice(0, 5);
+  const departmentColumns: ColumnsType<DepartmentIssues> = [
+    { title: 'Отдел', dataIndex: 'name', ellipsis: true },
+    { title: 'Звонков', dataIndex: 'calls', width: 90 },
+    {
+      title: 'Плохих звонков',
+      key: 'bad',
+      width: 190,
+      render: (_, row) => (
+        <div>
+          <Text>
+            {row.bad_calls} из {row.calls}
+          </Text>
+          <Progress
+            percent={Math.round(row.bad_share * 100)}
+            size="small"
+            strokeColor={colors.bad}
+            format={(percent) => `${percent}%`}
+          />
+        </div>
+      ),
+    },
+    { title: 'Рискованные', dataIndex: 'risky_calls', width: 120 },
+    { title: 'Вопросы без ответа', dataIndex: 'unanswered_calls', width: 160 },
+  ];
 
-  const lowColumns: ColumnsType<CallListItem> = [
+  const badCallColumns: ColumnsType<BadCall> = [
     {
       title: 'Файл',
       dataIndex: 'original_filename',
       ellipsis: true,
       render: (name: string, row) => <Link to={`/calls/${row.id}`}>{name || `Звонок #${row.id}`}</Link>,
     },
-    ...(isSupervisor
-      ? ([{ title: 'Консультант', dataIndex: ['consultant', 'name'], ellipsis: true }] as ColumnsType<CallListItem>)
-      : []),
+    { title: 'Отдел', dataIndex: ['department', 'name'], ellipsis: true, width: 200 },
     { title: 'Дата', dataIndex: 'called_at', width: 150, render: (value: string) => formatDateTime(value) },
     { title: 'Итог', dataIndex: 'final_score', width: 90, render: (value: number | null) => <ScoreBadge value={value} /> },
+    {
+      title: 'Замечания',
+      dataIndex: 'flag_types',
+      width: 260,
+      render: (types: string[]) => (
+        <Space size={[4, 4]} wrap>
+          {types.map((type) => (
+            <Tag key={type} color="warning">
+              {type}
+            </Tag>
+          ))}
+        </Space>
+      ),
+    },
+    {
+      title: 'Главная проблема',
+      key: 'top',
+      ellipsis: true,
+      render: (_, row) => (row.top_issue ? `${TOP_KIND_LABELS[row.top_kind] ?? 'Замечание'}: ${row.top_issue}` : '—'),
+    },
   ];
-
-  const byDay = (stats?.by_day ?? []).map((item) => ({
-    day: dayjs(item.day).format('DD.MM'),
-    score: item.avg_score,
-    calls: item.calls,
-  }));
-
-  const radarData = (stats?.criteria ?? []).map((item) => ({
-    label: CRITERIA.find((c) => c.key === item.key)?.short ?? item.label,
-    value: item.avg ?? 0,
-  }));
-
-  const byConsultant = (stats?.by_consultant ?? []).map((item) => ({
-    name: item.name,
-    score: item.avg_score ?? 0,
-    calls: item.calls,
-  }));
-
-  const maxFlag = Math.max(1, ...(stats?.flag_types ?? []).map((item) => item.count));
 
   return (
     <div>
       <div className="page-header">
-        <Typography.Title level={3} style={{ margin: 0 }}>
-          Дашборд
-        </Typography.Title>
+        <div>
+          <Title level={3} style={{ margin: 0 }}>
+            Аналитика
+          </Title>
+          <Text type="secondary">Плохие звонки и ошибки в консультациях: что исправлять в первую очередь</Text>
+        </div>
       </div>
 
       <Card style={{ marginBottom: 16 }}>
-        <FiltersBar value={filters} onChange={setFilters} versions={versions} />
+        <Space wrap size={[16, 12]}>
+          <FiltersBar value={filters} onChange={setFilters} versions={versions} />
+          <Space>
+            <Text type="secondary">Плохой звонок: оценка ниже</Text>
+            <Select
+              value={threshold}
+              onChange={setThreshold}
+              style={{ width: 90 }}
+              options={THRESHOLDS.map((value) => ({ value, label: String(value) }))}
+            />
+          </Space>
+        </Space>
       </Card>
 
-      {statsQuery.isLoading && (
+      {isLoading && (
         <div className="fullscreen-center">
           <Spin size="large" />
         </div>
       )}
 
-      {stats && stats.overall.calls === 0 && (
+      {isError && <Alert type="error" showIcon message="Не удалось загрузить аналитику" />}
+
+      {data && overall && overall.calls === 0 && (
         <Card>
-          <Empty description="Нет обработанных звонков за выбранный период">
-            <Link to="/calls">
-              <Button type="primary">Перейти к звонкам</Button>
-            </Link>
-          </Empty>
+          <Empty description="Нет обработанных звонков за выбранный период" />
         </Card>
       )}
 
-      {stats && stats.overall.calls > 0 && (
+      {data && overall && overall.calls > 0 && (
         <Row gutter={[16, 16]}>
           <Col xs={24} sm={12} xl={6}>
-            <StatCard title="Оценено звонков" value={stats.overall.calls} />
+            <StatCard title="Оценено звонков" value={overall.calls} />
           </Col>
           <Col xs={24} sm={12} xl={6}>
             <StatCard
-              title="Средний итоговый балл"
-              value={stats.overall.avg_score}
-              precision={1}
-              color={scoreColor(stats.overall.avg_score)}
-              hint="из 10"
+              title="Плохих звонков"
+              value={overall.bad_calls}
+              hint={`${Math.round(overall.bad_share * 100)}% от всех (оценка ниже ${data.threshold})`}
+              color={overall.bad_calls > 0 ? colors.bad : colors.good}
             />
           </Col>
           <Col xs={24} sm={12} xl={6}>
             <StatCard
-              title="Анализ текста (LLM)"
-              value={stats.overall.avg_text_score}
-              precision={1}
-              color={scoreColor(stats.overall.avg_text_score)}
-              hint="средний балл"
+              title="С рискованными формулировками"
+              value={overall.risky_calls}
+              hint="гарантии, грубость, лишние данные"
+              color={overall.risky_calls > 0 ? colors.warn : colors.good}
             />
           </Col>
           <Col xs={24} sm={12} xl={6}>
             <StatCard
-              title="Тон голоса"
-              value={stats.overall.avg_emotion_score}
-              precision={1}
-              color={scoreColor(stats.overall.avg_emotion_score)}
-              hint={`негатив в голосе: ${formatPercent(stats.overall.avg_negative_share)}`}
+              title="С вопросами без ответа"
+              value={overall.unanswered_calls}
+              hint="абитуриент не получил ответа"
+              color={overall.unanswered_calls > 0 ? colors.warn : colors.good}
             />
           </Col>
 
-          <Col xs={24} xl={14}>
-            <Card title="Динамика среднего балла">
-              <ResponsiveContainer width="100%" height={300}>
-                <ComposedChart data={byDay} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                  <XAxis dataKey="day" />
-                  <YAxis yAxisId="score" domain={[0, 10]} />
-                  <YAxis yAxisId="calls" orientation="right" allowDecimals={false} />
-                  <Tooltip />
-                  <Legend />
-                  <Bar yAxisId="calls" dataKey="calls" name="Звонков" fill="#BFDBFE" barSize={28} />
-                  <Line
-                    yAxisId="score"
-                    type="monotone"
-                    dataKey="score"
-                    name="Средний балл"
-                    stroke={colors.navyLight}
-                    strokeWidth={3}
-                    dot={{ r: 4 }}
-                    connectNulls
-                  />
-                </ComposedChart>
-              </ResponsiveContainer>
-            </Card>
-          </Col>
-
-          <Col xs={24} xl={10}>
-            <Card title={`Критерии оценки (из ${CRITERION_MAX})`}>
-              <ResponsiveContainer width="100%" height={300}>
-                <RadarChart data={radarData} outerRadius="72%">
-                  <PolarGrid stroke="#CBD5E1" />
-                  <PolarAngleAxis dataKey="label" tick={{ fontSize: 12 }} />
-                  <PolarRadiusAxis angle={90} domain={[0, CRITERION_MAX]} tickCount={6} />
-                  <Radar
-                    name="Среднее"
-                    dataKey="value"
-                    stroke={colors.primary}
-                    fill={colors.primary}
-                    fillOpacity={0.35}
-                  />
-                  <Tooltip />
-                </RadarChart>
-              </ResponsiveContainer>
-            </Card>
-          </Col>
-
-          {isSupervisor && byConsultant.length > 0 && (
-            <Col xs={24} xl={12}>
-              <Card title="Средний балл по консультантам">
-                <ResponsiveContainer width="100%" height={Math.max(220, byConsultant.length * 48)}>
-                  <BarChart data={byConsultant} layout="vertical" margin={{ top: 4, right: 16, left: 8, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" horizontal={false} />
-                    <XAxis type="number" domain={[0, 10]} />
-                    <YAxis type="category" dataKey="name" width={150} />
-                    <Tooltip
-                      formatter={(value, _name, item) => [
-                        `${Number(value).toFixed(1)} (звонков: ${item?.payload?.calls ?? 0})`,
-                        'Средний балл',
-                      ]}
-                    />
-                    <Bar dataKey="score" name="Средний балл" fill={colors.primary} radius={[0, 6, 6, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </Card>
+          {overall.bad_calls === 0 && (
+            <Col xs={24}>
+              <Alert type="success" showIcon message="За выбранный период плохих звонков нет" />
             </Col>
           )}
 
-          <Col xs={24} xl={isSupervisor && byConsultant.length > 0 ? 12 : 24}>
-            <Card title="Чаще всего встречающиеся флаги">
-              {stats.flag_types.length === 0 ? (
-                <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Флагов нет" />
+          <Col xs={24} xl={12}>
+            <Card title="Плохие звонки по отделам">
+              <Table<DepartmentIssues>
+                rowKey="department_id"
+                size="small"
+                columns={departmentColumns}
+                dataSource={data.by_department}
+                pagination={false}
+                scroll={{ x: 600 }}
+              />
+            </Card>
+          </Col>
+
+          <Col xs={24} md={12} xl={7}>
+            <Card title="Слабые места в плохих звонках">
+              {data.weak_criteria.length === 0 ? (
+                <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Плохих звонков нет" />
               ) : (
-                stats.flag_types.map((item) => (
-                  <div key={item.type} style={{ marginBottom: 12 }}>
+                data.weak_criteria.map((item) => (
+                  <div key={item.key} style={{ marginBottom: 12 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <Typography.Text>{item.type}</Typography.Text>
-                      <Typography.Text strong>{item.count}</Typography.Text>
+                      <Text>{item.label}</Text>
+                      <Text strong>
+                        {item.avg.toFixed(1)} / {CRITERION_MAX}
+                      </Text>
+                    </div>
+                    <Progress
+                      percent={(item.avg / CRITERION_MAX) * 100}
+                      showInfo={false}
+                      size="small"
+                      strokeColor={scoreColor(item.avg * 2)}
+                    />
+                  </div>
+                ))
+              )}
+            </Card>
+          </Col>
+
+          <Col xs={24} md={12} xl={5}>
+            <Card title="Типы замечаний">
+              {data.flag_types.length === 0 ? (
+                <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Замечаний нет" />
+              ) : (
+                data.flag_types.map((item) => (
+                  <div key={item.type} style={{ marginBottom: 12 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                      <Text>{item.type}</Text>
+                      <Text strong>{item.count}</Text>
                     </div>
                     <Progress percent={(item.count / maxFlag) * 100} showInfo={false} size="small" strokeColor={colors.warn} />
                   </div>
@@ -250,16 +269,33 @@ export default function DashboardPage() {
             </Card>
           </Col>
 
+          <Col xs={24} xl={12}>
+            <IssueList
+              title="Рискованные формулировки"
+              icon={<WarningOutlined style={{ color: colors.bad }} />}
+              items={data.risky_statements}
+              emptyText="Рискованных формулировок не найдено"
+            />
+          </Col>
+          <Col xs={24} xl={12}>
+            <IssueList
+              title="Вопросы без ответа"
+              icon={<QuestionCircleOutlined style={{ color: colors.warn }} />}
+              items={data.unanswered_questions}
+              emptyText="Все вопросы получили ответ"
+            />
+          </Col>
+
           <Col xs={24}>
-            <Card title="Звонки с самой низкой оценкой">
-              <Table<CallListItem>
+            <Card title="Плохие звонки: разобрать в первую очередь">
+              <Table<BadCall>
                 rowKey="id"
                 size="small"
-                columns={lowColumns}
-                dataSource={lowCalls}
-                pagination={false}
-                loading={lowCallsQuery.isLoading}
-                locale={{ emptyText: 'Нет данных' }}
+                columns={badCallColumns}
+                dataSource={data.bad_calls}
+                pagination={{ pageSize: 10, hideOnSinglePage: true, showSizeChanger: false }}
+                scroll={{ x: 1000 }}
+                locale={{ emptyText: 'Плохих звонков нет' }}
               />
             </Card>
           </Col>

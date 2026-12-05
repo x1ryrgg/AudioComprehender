@@ -7,7 +7,7 @@ import { colors } from '../theme';
 const { Sider, Header, Content } = Layout;
 
 const MENU_ITEMS: MenuProps['items'] = [
-  { key: '/', icon: <DashboardOutlined />, label: 'Дашборд' },
+  { key: '/', icon: <DashboardOutlined />, label: 'Аналитика' },
   { key: '/calls', icon: <PhoneOutlined />, label: 'Звонки' },
 ];
 
@@ -40,7 +40,7 @@ export default function AppLayout() {
       <Sider breakpoint="lg" collapsedWidth={0} width={240}>
         <div className="logo">
           <SoundOutlined />
-          <span>Audio Comprehender</span>
+          <span>Анализ консультаций</span>
         </div>
         <Menu
           theme="dark"
@@ -57,7 +57,7 @@ export default function AppLayout() {
               <Avatar style={{ background: colors.primary }}>{displayName.charAt(0).toUpperCase()}</Avatar>
               <span>{displayName}</span>
               <Tag color="blue" style={{ marginInlineEnd: 0 }}>
-                {isSupervisor ? 'Руководитель' : 'Консультант'}
+                {isSupervisor ? 'Руководитель' : user?.department?.name ?? 'Отдел не назначен'}
               </Tag>
             </Space>
           </Dropdown>

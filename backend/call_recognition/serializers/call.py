@@ -4,12 +4,13 @@ from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 
 from call_recognition.models.call import Call, Transcript, Evaluation
-from call_recognition.models.user import User
+from call_recognition.models.user import User, Department
 from call_recognition.utils.constants import ALLOWED_EXTENSIONS, MAX_SIZE_MB
+from call_recognition.serializers.user import DepartmentBriefSerializer
 
 
-def _consultants():
-    return User.objects.filter(role=User.UserRole.CONSULTANT, is_active=True)
+def _departments():
+    return Department.objects.filter(is_active=True)
 
 
 class UserBriefSerializer(serializers.ModelSerializer):
@@ -21,11 +22,11 @@ class UserBriefSerializer(serializers.ModelSerializer):
 
 
 class CallCreateSerializer(serializers.ModelSerializer):
-    consultant = serializers.PrimaryKeyRelatedField(queryset=_consultants(), required=False)
+    department = serializers.PrimaryKeyRelatedField(queryset=_departments(), required=False)
 
     class Meta:
         model = Call
-        fields = ["id", "audio_file", "consultant", "called_at", "status"]
+        fields = ["id", "audio_file", "department", "called_at", "status"]
         read_only_fields = ["id", "status"]
 
     def validate_audio_file(self, f):
@@ -40,15 +41,17 @@ class CallCreateSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         user = self.context["request"].user
-        consultant = attrs.get("consultant")
+        department = attrs.get("department")
         if user.is_supervisor:
-            if consultant is None:
-                raise serializers.ValidationError({"consultant": "Укажите консультанта"})
+            if department is None:
+                raise serializers.ValidationError({"department": "Укажите отдел"})
         else:
-            # консультант загружает только свои звонки
-            if consultant is not None and consultant != user:
-                raise serializers.ValidationError({"consultant": "Можно загружать только свои звонки"})
-            attrs["consultant"] = user
+            # сотрудник загружает звонки только своего отдела
+            if user.department_id is None:
+                raise serializers.ValidationError({"department": "Вам не назначен отдел. Обратитесь к руководителю"})
+            if department is not None and department.pk != user.department_id:
+                raise serializers.ValidationError({"department": "Можно загружать звонки только своего отдела"})
+            attrs["department"] = user.department
         return attrs
 
     def create(self, validated_data):
@@ -59,15 +62,15 @@ class CallCreateSerializer(serializers.ModelSerializer):
 class CallUpdateSerializer(serializers.ModelSerializer):
     """PATCH: менять можно только консультанта и дату звонка (статус, ошибку и т.п. нельзя)."""
 
-    consultant = serializers.PrimaryKeyRelatedField(queryset=_consultants(), required=False)
+    department = serializers.PrimaryKeyRelatedField(queryset=_departments(), required=False)
 
     class Meta:
         model = Call
-        fields = ["consultant", "called_at"]
+        fields = ["department", "called_at"]
 
 
 class CallListSerializer(serializers.ModelSerializer):
-    consultant = UserBriefSerializer(read_only=True)
+    department = UserBriefSerializer(read_only=True)
     final_score = serializers.FloatField(source="evaluation.final_score", read_only=True, allow_null=True)
     text_score = serializers.FloatField(source="evaluation.text_score", read_only=True, allow_null=True)
     emotion_score = serializers.FloatField(source="evaluation.emotion_score", read_only=True, allow_null=True)
@@ -79,7 +82,7 @@ class CallListSerializer(serializers.ModelSerializer):
     class Meta:
         model = Call
         fields = [
-            "id", "original_filename", "consultant", "called_at", "duration",
+            "id", "original_filename", "department", "called_at", "duration",
             "status", "error", "created_at", "processed_at",
             "final_score", "text_score", "emotion_score", "flags", "analyzer_version",
         ]
@@ -101,7 +104,7 @@ class TranscriptSerializer(serializers.ModelSerializer):
 
 
 class CallDetailSerializer(serializers.ModelSerializer):
-    consultant = UserBriefSerializer(read_only=True)
+    department = DepartmentBriefSerializer(read_only=True)
     # Пока звонок не обработан, этих блоков в ответе просто не будет
     evaluation = EvaluationSerializer(read_only=True)
     transcript = TranscriptSerializer(read_only=True)
@@ -109,7 +112,7 @@ class CallDetailSerializer(serializers.ModelSerializer):
     class Meta:
         model = Call
         fields = [
-            "id", "audio_file", "original_filename", "consultant", "called_at",
+            "id", "audio_file", "original_filename", "department", "called_at",
             "duration", "status", "error", "created_at", "processed_at",
             "evaluation", "transcript",
         ]

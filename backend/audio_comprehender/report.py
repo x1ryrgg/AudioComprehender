@@ -35,7 +35,7 @@ from audio_comprehender.emotion.model import SERScorer
 from audio_comprehender.emotion.service import analyze_manager_emotions, EmotionAnalysis
 from audio_comprehender.text_analysis.service import analyze_transcript_with_llm, TextAnalysis
 from audio_comprehender.scoring import combine_scores
-from pii_guard.redaction import redact_transcript
+from audio_comprehender.pii_guard.redaction import redact_transcript
 
 # SER-модель тяжёлая (веса wav2vec2) — грузим один раз на процесс,
 # а не при каждом вызове analyze_call()
