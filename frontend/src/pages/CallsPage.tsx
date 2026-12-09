@@ -143,7 +143,7 @@ export default function CallsPage() {
             Обновить
           </Button>
           <Button type="primary" icon={<UploadOutlined />} onClick={() => setUploadOpen(true)}>
-            Загрузить звонок
+            Загрузить звонки
           </Button>
         </Space>
       </div>

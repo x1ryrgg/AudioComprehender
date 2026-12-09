@@ -48,7 +48,7 @@ export function useDepartments(enabled = true) {
   });
 }
 
-function invalidateCalls(queryClient: QueryClient) {
+export function invalidateCalls(queryClient: QueryClient) {
   queryClient.invalidateQueries({ queryKey: ['calls'] });
   queryClient.invalidateQueries({ queryKey: ['stats'] });
   queryClient.invalidateQueries({ queryKey: ['departments'] });
@@ -60,16 +60,19 @@ export interface UploadPayload {
   called_at?: string;
 }
 
+// Загрузка одного звонка (несколько файлов загружаются несколькими такими запросами)
+export async function uploadCallRequest(payload: UploadPayload) {
+  const form = new FormData();
+  form.append('audio_file', payload.file);
+  if (payload.department) form.append('department', String(payload.department));
+  if (payload.called_at) form.append('called_at', payload.called_at);
+  return (await api.post('/calls/', form)).data;
+}
+
 export function useUploadCall() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (payload: UploadPayload) => {
-      const form = new FormData();
-      form.append('audio_file', payload.file);
-      if (payload.department) form.append('department', String(payload.department));
-      if (payload.called_at) form.append('called_at', payload.called_at);
-      return (await api.post('/calls/', form)).data;
-    },
+    mutationFn: uploadCallRequest,
     onSuccess: () => invalidateCalls(queryClient),
   });
 }
